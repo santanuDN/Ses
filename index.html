@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Drishti — Animated Scooty Flipbook</title>
+<style>
+  :root{
+    --bg:#f5fbff;
+    --card:#ffffff;
+    --ink:#052233;
+    --accent:#ff6f98;
+    --muted: rgba(5,34,51,0.5);
+    --page-transition: 720ms;
+  }
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#eaffff 0%, #f5fbff 60%);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial;color:var(--ink);-webkit-font-smoothing:antialiased;touch-action:manipulation}
+  .book {
+    width:min(960px,96vw);
+    height:min(760px,92vh);
+    margin:3vh auto;
+    position:relative;
+    perspective:1400px;
+    border-radius:14px;
+    overflow:hidden;
+    background:linear-gradient(180deg, rgba(255,255,255,0.9), rgba(250,250,255,0.98));
+    box-shadow: 0 30px 80px rgba(13,30,50,0.08);
+  }
+
+  .pages { position:relative; width:100%; height:100%; }
+
+  .page {
+    position:absolute;
+    inset:0;
+    padding:18px;
+    box-sizing:border-box;
+    border-radius:10px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(250,252,255,0.96));
+    box-shadow: 0 20px 60px rgba(6,30,60,0.04);
+    transform-origin: left center;
+    backface-visibility: hidden;
+    will-change: transform, opacity, visibility;
+    transition: transform var(--page-transition) cubic-bezier(.2,.9,.3,1), opacity calc(var(--page-transition) * 0.8) ease, visibility 0s linear calc(var(--page-transition));
+    opacity:0;
+    visibility:hidden;
+    pointer-events:none;
+  }
+
+  /* states */
+  .page.active { opacity:1; visibility:visible; pointer-events:auto; transform: translateX(0) scale(1); z-index:60; transition-delay:0s; }
+  .page.incoming-right { transform: translateX(60px) scale(.98); visibility:visible; opacity:0; z-index:55; pointer-events:none; }
+  .page.incoming-left { transform: translateX(-60px) scale(.98); visibility:visible; opacity:0; z-index:55; pointer-events:none; }
+
+  .page.exit-left { transform: translateX(-92px) scale(.96); opacity:0; visibility:visible; pointer-events:none; z-index:50; }
+  .page.exit-right { transform: translateX(92px) scale(.96); opacity:0; visibility:visible; pointer-events:none; z-index:50; }
+
+  .leftText { position:absolute; left:18px; bottom:18px; max-width:44%; color:var(--muted); pointer-events:none; z-index:80 }
+  .title { margin:0; font-weight:800; color:var(--ink); font-size:clamp(18px,3.6vw,28px) }
+  .desc { margin:8px 0 0 0; font-size:clamp(13px,2.4vw,16px); line-height:1.45; color:var(--muted) }
+
+  .controls { position:absolute; right:18px; bottom:18px; display:flex; gap:8px; z-index:200; pointer-events:auto }
+  .btn { background:#fff;border:1px solid rgba(5,34,51,0.06); padding:10px 12px;border-radius:10px; cursor:pointer; font-weight:700; box-shadow: 0 8px 26px rgba(7,48,72,0.06) }
+  .pnum { position:absolute; left:18px; top:18px; color:rgba(5,34,51,0.45); font-weight:700; z-index:200 }
+
+  /* Scene SVG sizing */
+  svg.scene { width:100%; height:100%; display:block; border-radius:8px; }
+
+  /* animations for rider & scooty */
+  @keyframes wheelSpin { from{ transform: rotate(0deg) } to{ transform: rotate(-360deg) } }
+  @keyframes scarf { 0%{ transform: translateX(0) rotate(0deg)} 40%{ transform: translateX(8px) rotate(6deg)} 70%{ transform: translateX(-6px) rotate(-10deg)} 100%{ transform: translateX(0) rotate(0)} }
+  @keyframes hair { 0%{ transform: translateY(0)} 50%{ transform: translateY(-3px)} 100%{ transform: translateY(0)} }
+  @keyframes bob { 0%{ transform: translateY(0)} 50%{ transform: translateY(-6px)} 100%{ transform: translateY(0)} }
+
+  .wheel { animation: wheelSpin 1s linear infinite; transform-origin:center; }
+  .scarf { animation: scarf 1.4s ease-in-out infinite; transform-origin:left center; }
+  .hair { animation: hair 3s ease-in-out infinite; transform-origin:center; }
+  .bobbing { animation: bob 4s ease-in-out infinite; }
+
+  /* clouds drifting */
+  .clouds { animation: cloudMove 18s linear infinite; }
+  @keyframes cloudMove { 0%{ transform: translateX(-4%) } 50%{ transform: translateX(4%) } 100%{ transform: translateX(-4%) } }
+
+  /* fireflies */
+  @keyframes fireflyGlow { 0%{ opacity:.15; transform:scale(.6) } 50%{ opacity:1; transform:scale(1.05) } 100%{ opacity:.15; transform:scale(.6) } }
+  .firefly { animation: fireflyGlow 2200ms ease-in-out infinite; }
+
+  /* small screens */
+  @media (max-width:720px){
+    .leftText { position:static; padding:10px 6px; max-width:100% }
+    .pnum { left:10px; top:10px }
+  }
+</style>
+</head>
+<body>
+
+<div class="book" id="book" aria-live="polite">
+  <div class="pages">
+
+    <!-- PAGE 1 - Morning departure -->
+    <article class="page" id="page-0" role="article" aria-label="Morning departure">
+      <div class="pnum">1 / 5</div>
+      <div class="leftText">
+        <h3 class="title">Morning — She leaves home</h3>
+        <p class="desc">Drishti ties her scarf, climbs onto her scooty and starts down the dusty lane. The village breathes awake.</p>
+      </div>
+
+      <svg class="scene" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky1" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#e8fbff"/><stop offset="1" stop-color="#dff7ff"/></linearGradient>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#sky1)"/>
+        <g class="clouds" transform="translate(0,20)" opacity="0.95">
+          <g transform="translate(80,90)"><ellipse cx="0" cy="0" rx="88" ry="30" fill="#fff" opacity="0.9"/><ellipse cx="56" cy="8" rx="64" ry="24" fill="#fff"/></g>
+          <g transform="translate(640,40)"><ellipse cx="0" cy="0" rx="100" ry="34" fill="#fff" opacity="0.9"/><ellipse cx="64" cy="10" rx="56" ry="22" fill="#fff"/></g>
+        </g>
+
+        <!-- distant hills -->
+        <g transform="translate(0,270)"><path d="M0 240 C160 170 360 260 560 190 C760 120 920 200 1200 150 L1200 760 L0 760 Z" fill="#d4f0da"/></g>
+
+        <!-- houses -->
+        <g transform="translate(40,360)">
+          <rect x="0" y="20" width="140" height="80" rx="8" fill="#fff6e6"/>
+          <polygon points="0,20 70,-18 140,20" fill="#ffd27a"/>
+        </g>
+
+        <!-- road -->
+        <g transform="translate(0,520)">
+          <rect x="0" y="0" width="1200" height="240" fill="#fafafa"/>
+          <path d="M0 36 C160 0 360 72 560 36 C760 0 980 70 1200 36" stroke="#e6e6e6" stroke-width="6" fill="none"/>
+        </g>
+
+        <!-- foreground grass (parallax) -->
+        <g transform="translate(0,640)">
+          <path d="M0 0 q20 -36 40 0 q20 -36 40 0 q20 -36 40 0 q20 -36 40 0 q20 -36 40 0" fill="#d6f0d6" opacity="0.9"/>
+        </g>
+
+        <!-- SCOOTY + DRISHTI (animated vector character) -->
+        <g id="scoot0" transform="translate(240,520)">
+          <!-- shadow -->
+          <ellipse cx="0" cy="68" rx="120" ry="20" fill="rgba(0,0,0,0.06)"/>
+          <!-- body -->
+          <g transform="translate(0,-12)" class="bobbing">
+            <rect x="-120" y="-10" width="240" height="52" rx="16" fill="#ff7aa2" stroke="#e35080"/>
+            <!-- front wheel -->
+            <g transform="translate(-54,58)"><circle r="24" fill="#0b2e3a"/><circle class="wheel" r="8" fill="#dff7ff"/></g>
+            <!-- rear wheel -->
+            <g transform="translate(54,58)"><circle r="24" fill="#0b2e3a"/><circle class="wheel" r="8" fill="#dff7ff"/></g>
+            <!-- rider -->
+            <g transform="translate(-8,-46)">
+              <circle cx="8" cy="-6" r="14" fill="#fff6e6"/>
+              <rect x="-8" y="6" width="36" height="34" rx="8" fill="#ffd8b0"/>
+              <path class="hair" d="M-4 -10 q10 -22 28 -6 q-4 -6 -20 -2" fill="#2b2b2b" opacity=".95"/>
+              <path class="scarf" d="M30 -2 q18 6 36 -4" stroke="#ff6f98" stroke-width="8" stroke-linecap="round" fill="none"/>
+            </g>
+
+            <!-- handlebar -->
+            <rect x="78" y="-24" width="12" height="38" rx="6" fill="#073048" transform="rotate(14)"/>
+          </g>
+        </g>
+
+      </svg>
+    </article>
+
+    <!-- PAGE 2 - Village lane -->
+    <article class="page" id="page-1" role="article" aria-label="Village lane">
+      <div class="pnum">2 / 5</div>
+      <div class="leftText">
+        <h3 class="title">Village Lane — Friendly faces</h3>
+        <p class="desc">She rides by kolam-marked doorsteps, banyan shadows and neighbours who tip their hats. The scooty hums along the lane.</p>
+      </div>
+
+      <svg class="scene" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky2" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#eafff7"/><stop offset="1" stop-color="#e7f7ff"/></linearGradient>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#sky2)"/>
+        <g class="clouds" transform="translate(0,30)" opacity="0.95">
+          <g transform="translate(120,80)"><ellipse rx="72" ry="26" fill="#fff"/><ellipse cx="48" cy="10" rx="52" ry="20" fill="#fff"/></g>
+        </g>
+        <!-- huts and trees subtly moving -->
+        <g id="huts" transform="translate(60,360)">
+          <g transform="translate(0,0)"><rect x="0" y="20" width="140" height="80" rx="8" fill="#fff6e6"/><polygon points="0,20 70,-18 140,20" fill="#ffd27a"/></g>
+          <g transform="translate(220,10)"><rect x="0" y="40" width="120" height="60" rx="6" fill="#fff"/></g>
+        </g>
+
+        <!-- road -->
+        <g transform="translate(0,520)"><rect width="1200" height="240" fill="#fffefc"/><path d="M0 36 C160 0 360 72 560 36 C760 0 980 70 1200 36" stroke="#e7e7e7" stroke-width="6" fill="none"/></g>
+
+        <!-- scooty riding across: we animate via JS for position -->
+        <g id="scoot1" transform="translate(120,520)">
+          <ellipse cx="0" cy="76" rx="110" ry="18" fill="rgba(0,0,0,0.06)"/>
+          <g transform="translate(0,-14)" class="bobbing">
+            <rect x="-100" y="-6" width="200" height="46" rx="14" fill="#6ec0ff" stroke="#4aa6ff"/>
+            <g transform="translate(-54,58)"><circle r="22" fill="#0b2e3a"/><circle class="wheel" r="8" fill="#eafaff"/></g>
+            <g transform="translate(54,58)"><circle r="22" fill="#0b2e3a"/><circle class="wheel" r="8" fill="#eafaff"/></g>
+            <g transform="translate(-8,-40)"><circle cx="8" cy="-6" r="12" fill="#fff6e6"/><rect x="-6" y="6" width="22" height="28" rx="8" fill="#ffd8b0"/><path class="scarf" d="M28 -2 q16 6 32 -4" stroke="#ff6f98" stroke-width="6" stroke-linecap="round" fill="none"/></g>
+          </g>
+        </g>
+
+        <!-- foreground grass for parallax -->
+        <g transform="translate(0,660)"><path d="M0 0 q20 -36 40 0 q20 -36 40 0 q20 -36 40 0 q20 -36 40 0" fill="#cff0d6"/></g>
+      </svg>
+    </article>
+
+    <!-- PAGE 3 - Riverside -->
+    <article class="page" id="page-2" role="article" aria-label="Riverside">
+      <div class="pnum">3 / 5</div>
+      <div class="leftText">
+        <h3 class="title">Riverside — cool and calm</h3>
+        <p class="desc">She follows the ribbon of water where kingfishers dart and fishermen untangle their nets. The river sings softly.</p>
+      </div>
+
+      <svg class="scene" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky3" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#e8f9ff"/><stop offset="1" stop-color="#e6fff5"/></linearGradient>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#sky3)"/>
+        <!-- river -->
+        <g transform="translate(0,340)">
+          <path d="M0 220 C160 160 320 260 480 180 C640 100 820 280 1200 140 L1200 760 L0 760 Z" fill="#bdeef7"/>
+          <path d="M0 220 C160 160 320 260 480 180 C640 100 820 280 1200 140" stroke="#eaffff" stroke-width="6" fill="none" opacity=".9"/>
+        </g>
+
+        <!-- scooty on bank -->
+        <g id="scoot2" transform="translate(120,460)">
+          <ellipse cx="0" cy="84" rx="96" ry="14" fill="rgba(0,0,0,0.06)"/>
+          <g transform="translate(0,-18)" class="bobbing">
+            <rect x="-90" y="-10" width="180" height="46" rx="14" fill="#ffd27a" stroke="#f0b66f"/>
+            <g transform="translate(-44,56)"><circle r="20" fill="#0b2e3a"/><circle class="wheel" r="8" fill="#fff9f0"/></g>
+            <g transform="translate(44,56)"><circle r="20" fill="#0b2e3a"/><circle class="wheel" r="8" fill="#fff9f0"/></g>
+            <g transform="translate(-6,-40)"><circle cx="8" cy="-6" r="12" fill="#fff6e6"/><rect x="-6" y="6" width="22" height="28" rx="8" fill="#ffd8b0"/><path class="scarf" d="M28 -2 q16 6 32 -4" stroke="#ff6f98" stroke-width="6" stroke-linecap="round" fill="none"/></g>
+          </g>
+        </g>
+
+        <!-- fish and birds -->
+        <g transform="translate(420,420)">
+          <path d="M0 0 q18 -12 36 0 q-18 12 -36 0" fill="#fff9e8" opacity="0.6"/>
+        </g>
+      </svg>
+    </article>
+
+    <!-- PAGE 4 - Mango grove -->
+    <article class="page" id="page-3" role="article" aria-label="Mango grove">
+      <div class="pnum">4 / 5</div>
+      <div class="leftText">
+        <h3 class="title">Mango Grove — golden afternoon</h3>
+        <p class="desc">She parks beneath a mango tree. Children laugh, a kite dips in the sky, and the light smells like honey.</p>
+      </div>
+
+      <svg class="scene" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <rect width="100%" height="100%" fill="#fffaf0"/>
+        <g transform="translate(0,460)"><rect width="1200" height="300" fill="#eafbe3"/></g>
+        <!-- tree -->
+        <g transform="translate(220,300)" class="bobbing">
+          <rect x="-18" y="110" width="36" height="150" rx="6" fill="#7a4f28"/>
+          <g transform="translate(0,60)"><circle cx="0" cy="0" r="120" fill="#2f9e5a"/></g>
+          <circle cx="-32" cy="-6" r="10" fill="#ffd27a"/>
+          <circle cx="24" cy="8" r="9" fill="#ffd27a"/>
+        </g>
+
+        <!-- parked scooty -->
+        <g transform="translate(540,520)">
+          <rect x="-48" y="-16" width="96" height="34" rx="10" fill="#d97a7a"/>
+          <g transform="translate(-28,28)"><circle r="12" fill="#052030"/><circle r="6" fill="#e8ffff" style="transform-origin:-28px 28px; animation: wheelSpin 1s linear infinite"/></g>
+          <g transform="translate(28,28)"><circle r="12" fill="#052030"/><circle r="6" fill="#e8ffff" style="transform-origin:28px 28px; animation: wheelSpin 1s linear infinite"/></g>
+        </g>
+
+        <!-- kite -->
+        <g transform="translate(780,80)" style="animation: cloudMove 9s linear infinite;">
+          <polygon points="0,0 12,6 0,12 -12,6" fill="#ff6f98"/>
+          <line x1="0" y1="12" x2="-10" y2="100" stroke="#444" stroke-width="1.2"/>
+        </g>
+      </svg>
+    </article>
+
+    <!-- PAGE 5 - Sunset & fireflies -->
+    <article class="page" id="page-4" role="article" aria-label="Sunset and fireflies">
+      <div class="pnum">5 / 5</div>
+      <div class="leftText">
+        <h3 class="title">Sunset — fireflies & home</h3>
+        <p class="desc">The sun sinks slow. Fireflies blink like tiny stars. Drishti rides home calmly, the day folding around her.</p>
+      </div>
+
+      <svg class="scene" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="sunset" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffd1b3"/><stop offset="1" stop-color="#ffd9b8"/></linearGradient></defs>
+        <rect width="100%" height="100%" fill="url(#sunset)"/>
+        <g transform="translate(900,160)"><circle r="64" fill="#ffd27a" style="animation: bob 6s ease-in-out infinite"/></g>
+        <!-- village silhouette -->
+        <g transform="translate(0,420)"><path d="M0 340 L140 260 L280 340 L420 220 L560 340 L740 240 L900 340 L1200 260 L1200 760 L0 760 Z" fill="#eecfaf" opacity="0.95"/></g>
+
+        <!-- scooty evening ride -->
+        <g id="scoot4" transform="translate(160,520)">
+          <ellipse cx="0" cy="66" rx="64" ry="12" fill="rgba(0,0,0,0.06)"/>
+          <g transform="translate(0,-16)" class="bobbing">
+            <rect x="-64" y="-10" width="128" height="40" rx="12" fill="#77aaff" stroke="#4b8ae5"/>
+            <g transform="translate(-36,56)"><circle r="14" fill="#072236"/><circle r="6" fill="#e8ffff" style="transform-origin:-36px 56px; animation: wheelSpin .9s linear infinite"/></g>
+            <g transform="translate(36,56)"><circle r="14" fill="#072236"/><circle r="6" fill="#e8ffff" style="transform-origin:36px 56px; animation: wheelSpin .9s linear infinite"/></g>
+            <g transform="translate(-6,-38)"><circle cx="8" cy="-6" r="12" fill="#fff6e6"/><rect x="-6" y="6" width="22" height="28" rx="8" fill="#ffd8b0"/><path class="scarf" d="M28 -2 q16 6 32 -4" stroke="#ff6f98" stroke-width="6" stroke-linecap="round" fill="none"/></g>
+          </g>
+        </g>
+
+        <!-- fireflies -->
+        <g id="flies">
+          <circle class="firefly" cx="320" cy="360" r="3" fill="#fff9b0" style="animation-delay:0ms"/>
+          <circle class="firefly" cx="420" cy="420" r="2.6" fill="#fff4a0" style="animation-delay:320ms"/>
+          <circle class="firefly" cx="520" cy="380" r="3.4" fill="#fff9c8" style="animation-delay:640ms"/>
+          <circle class="firefly" cx="760" cy="430" r="2.8" fill="#fff3a0" style="animation-delay:160ms"/>
+        </g>
+      </svg>
+    </article>
+
+  </div>
+
+  <div class="controls" role="toolbar" aria-label="Flip controls">
+    <button class="btn" id="prevBtn">◀ Prev</button>
+    <button class="btn" id="nextBtn">Next ▶</button>
+    <button class="btn" id="replayBtn">Replay</button>
+  </div>
+</div>
+
+<script>
+/* Page flip manager with locking to prevent overlaps.
+   This implements a smooth incoming/outgoing choreography so pages do not overlap visibly.
+*/
+const pages = Array.from(document.querySelectorAll('.page'));
+const total = pages.length;
+let index = 0;
+let animating = false;
+const TRANS = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--page-transition')) || 720;
+
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+const replayBtn = document.getElementById('replayBtn');
+
+function setInitial(){
+  pages.forEach((p,i)=>{
+    p.classList.remove('active','incoming-right','incoming-left','exit-left','exit-right');
+    if(i === index) {
+      p.classList.add('active');
+    } else if (i < index) {
+      p.classList.add('prev');
+    } else {
+      p.classList.add('next');
+    }
+  });
+}
+setInitial();
+
+function clamp(v,a,b){ return Math.max(a, Math.min(b,v)); }
+
+function goTo(newIndex){
+  if(animating || newIndex === index || newIndex < 0 || newIndex >= total) return;
+  animating = true;
+  const old = pages[index];
+  const incoming = pages[newIndex];
+  const forward = newIndex > index;
+
+  // clear transient classes
+  pages.forEach(p => p.classList.remove('incoming-right','incoming-left','exit-left','exit-right'));
+
+  // prepare incoming off-screen on the correct side
+  incoming.classList.add(forward ? 'incoming-right' : 'incoming-left');
+
+  // ensure it's visible before transition (forces layout)
+  incoming.style.visibility = 'visible';
+  incoming.style.opacity = '0';
+
+  // start next frame
+  requestAnimationFrame(()=> {
+    // animate out old
+    old.classList.remove('active');
+    old.classList.add(forward ? 'exit-left' : 'exit-right');
+
+    // animate incoming to active (next tick to ensure transitions)
+    incoming.classList.remove(forward ? 'incoming-right' : 'incoming-left');
+    incoming.classList.add('active');
+
+    // after transition time, finalize
+    setTimeout(()=> {
+      // cleanup old page
+      old.classList.remove('exit-left','exit-right');
+      // mark prev/next states for others
+      pages.forEach((p,i)=>{
+        p.classList.remove('prev','next');
+        if(i < newIndex) p.classList.add('prev');
+        else if (i > newIndex) p.classList.add('next');
+      });
+      index = newIndex;
+      animating = false;
+    }, TRANS + 40);
+  });
+}
+
+// controls
+nextBtn.addEventListener('click', ()=> goTo(clamp(index+1,0,total-1)));
+prevBtn.addEventListener('click', ()=> goTo(clamp(index-1,0,total-1)));
+replayBtn.addEventListener('click', ()=> goTo(0));
+
+// tap to advance on active page
+pages.forEach((p,i)=>{
+  p.addEventListener('click', (e)=>{
+    if(e.target.closest('.btn')) return;
+    if(i === total-1) goTo(0);
+    else goTo(clamp(i+1,0,total-1));
+  });
+});
+
+// keyboard arrows
+window.addEventListener('keydown', (e)=>{
+  if(e.key === 'ArrowRight' || e.key === ' ') nextBtn.click();
+  if(e.key === 'ArrowLeft') prevBtn.click();
+});
+
+// small JS-driven movement for scooty groups to feel like real motion
+const scootA = document.getElementById('scoot0');
+const scootB = document.getElementById('scoot1');
+const scootC = document.getElementById('scoot2');
+const scootE = document.getElementById('scoot4');
+let last = performance.now();
+
+function motionLoop(now){
+  const dt = (now - last) / 1000;
+  last = now;
+
+  // move scooty groups slowly to simulate forward ride
+  const speedMap = [30, 90, 50, 12, 18]; // px per second baseline per page
+  const speed = speedMap[index] || 40;
+
+  // compute offsets that wrap
+  const t = now / 20;
+
+  if(scootA) scootA.setAttribute('transform', `translate(${220 + Math.sin(now/900)*6},520)`);
+  if(scootB) scootB.setAttribute('transform', `translate(${(120 + (t % 1200)) % 1200},520)`);
+  if(scootC) scootC.setAttribute('transform', `translate(${(120 + (t % 1200)) % 1200},460)`);
+  if(scootE) scootE.setAttribute('transform', `translate(${160 + (t % 1200)},520)`);
+
+  requestAnimationFrame(motionLoop);
+}
+requestAnimationFrame(motionLoop);
+
+// accessibility: focus outline on active page
+pages.forEach(p => p.setAttribute('tabindex', '-1'));
+pages[0].setAttribute('tabindex','0');
+pages[0].focus();
+
+</script>
+</body>
+</html>
